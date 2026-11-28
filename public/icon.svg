@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <rect width="512" height="512" rx="112" fill="#064E3B"/>
+  <circle cx="256" cy="256" r="184" stroke="#D97706" stroke-width="6" stroke-opacity="0.35"/>
+  <!-- 12 Tasbih beads arranged in a serene circle -->
+  <g fill="#FDFBF7">
+    <circle cx="256" cy="92" r="14" fill="#F59E0B"/>
+    <circle cx="338" cy="114" r="10" fill-opacity="0.9"/>
+    <circle cx="398" cy="174" r="10" fill-opacity="0.9"/>
+    <circle cx="420" cy="256" r="10" fill-opacity="0.9"/>
+    <circle cx="398" cy="338" r="10" fill-opacity="0.9"/>
+    <circle cx="338" cy="398" r="10" fill-opacity="0.9"/>
+    <circle cx="256" cy="420" r="10" fill-opacity="0.9"/>
+    <circle cx="174" cy="398" r="10" fill-opacity="0.9"/>
+    <circle cx="114" cy="338" r="10" fill-opacity="0.9"/>
+    <circle cx="92" cy="256" r="10" fill-opacity="0.9"/>
+    <circle cx="114" cy="174" r="10" fill-opacity="0.9"/>
+    <circle cx="174" cy="114" r="10" fill-opacity="0.9"/>
+  </g>
+  <!-- Crescent & 8-point star centerpiece -->
+  <path d="M276 178C231.8 178 196 213.8 196 258C196 302.2 231.8 338 276 338C294.2 338 311 331.9 324.4 321.6C315.4 324.6 305.8 326.2 295.8 326.2C254.9 326.2 221.8 293.1 221.8 252.2C221.8 218.2 244.7 189.6 276 180.9V178Z" fill="#FDFBF7"/>
+  <path d="M312 214L318.5 232.5L337 239L318.5 245.5L312 264L305.5 245.5L287 239L305.5 232.5L312 214Z" fill="#F59E0B"/>
+</svg>

@@ -1,0 +1,233 @@
+import {
+  AppState,
+  DailyRecord,
+  DEFAULT_DHIKRS,
+  DEFAULT_SETTINGS,
+  DhikrItem,
+} from '../types';
+
+export const STORAGE_KEY = 'sakinah_tasbih_v1';
+
+/**
+ * Formats a Date into local YYYY-MM-DD key.
+ */
+export function toLocalDateKey(date: Date = new Date()): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+/**
+ * Shifts a YYYY-MM-DD local date string by deltaDays.
+ */
+export function shiftDateKey(dateKey: string, deltaDays: number): string {
+  const [y, m, d] = dateKey.split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  dt.setDate(dt.getDate() + deltaDays);
+  return toLocalDateKey(dt);
+}
+
+/**
+ * Calculates the user's current consecutive daily streak.
+ * Counts today if active, or continues seamlessly from yesterday if today hasn't started yet.
+ */
+export function calculateDailyStreak(
+  dailyHistory: Record<string, DailyRecord>,
+  todayKey: string = toLocalDateKey()
+): number {
+  const todayCount = dailyHistory[todayKey]?.count ?? 0;
+  let cursor = todayCount > 0 ? todayKey : shiftDateKey(todayKey, -1);
+
+  if ((dailyHistory[cursor]?.count ?? 0) <= 0) {
+    return 0;
+  }
+
+  let streak = 0;
+  while ((dailyHistory[cursor]?.count ?? 0) > 0) {
+    streak += 1;
+    cursor = shiftDateKey(cursor, -1);
+    if (streak > 3650) break; // safety cap
+  }
+  return streak;
+}
+
+export interface DayChartBar {
+  dateKey: string;
+  dayShort: string; // Mon, Tue, ...
+  dayNum: string; // 28
+  count: number;
+  words: number;
+  isToday: boolean;
+  heightPct: number; // 0..100
+}
+
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+/**
+ * Builds the trailing 7-day bar chart series ending on todayKey.
+ */
+export function getLast7DaysSeries(
+  dailyHistory: Record<string, DailyRecord>,
+  todayKey: string = toLocalDateKey()
+): DayChartBar[] {
+  const rawDays: Array<{ dateKey: string; count: number; words: number }> = [];
+  for (let offset = -6; offset <= 0; offset++) {
+    const key = shiftDateKey(todayKey, offset);
+    const rec = dailyHistory[key];
+    rawDays.push({
+      dateKey: key,
+      count: rec?.count ?? 0,
+      words: rec?.words ?? 0,
+    });
+  }
+
+  const maxCount = Math.max(...rawDays.map((d) => d.count), 1);
+
+  return rawDays.map((d) => {
+    const [y, m, day] = d.dateKey.split('-').map(Number);
+    const dt = new Date(y, m - 1, day);
+    return {
+      dateKey: d.dateKey,
+      dayShort: WEEKDAYS[dt.getDay()],
+      dayNum: String(day),
+      count: d.count,
+      words: d.words,
+      isToday: d.dateKey === todayKey,
+      heightPct: d.count === 0 ? 0 : Math.max(8, Math.round((d.count / maxCount) * 100)),
+    };
+  });
+}
+
+/**
+ * Immutably records a dhikr increment into daily history.
+ */
+export function recordDailyIncrement(
+  dailyHistory: Record<string, DailyRecord>,
+  dhikrId: string,
+  deltaCount: number,
+  deltaWords: number,
+  todayKey: string = toLocalDateKey()
+): Record<string, DailyRecord> {
+  if (deltaCount <= 0 && deltaWords <= 0) return dailyHistory;
+  const existing = dailyHistory[todayKey] ?? {
+    date: todayKey,
+    count: 0,
+    words: 0,
+    byDhikr: {},
+  };
+
+  return {
+    ...dailyHistory,
+    [todayKey]: {
+      date: todayKey,
+      count: existing.count + Math.max(0, deltaCount),
+      words: existing.words + Math.max(0, deltaWords),
+      byDhikr: {
+        ...existing.byDhikr,
+        [dhikrId]: (existing.byDhikr[dhikrId] ?? 0) + Math.max(0, deltaCount),
+      },
+    },
+  };
+}
+
+/**
+ * Moves an item in an array from fromIndex to toIndex immutably.
+ */
+export function reorderList<T>(list: T[], fromIndex: number, toIndex: number): T[] {
+  if (
+    fromIndex < 0 ||
+    toIndex < 0 ||
+    fromIndex >= list.length ||
+    toIndex >= list.length ||
+    fromIndex === toIndex
+  ) {
+    return list;
+  }
+  const copy = [...list];
+  const [moved] = copy.splice(fromIndex, 1);
+  copy.splice(toIndex, 0, moved);
+  return copy;
+}
+
+export function createInitialAppState(): AppState {
+  return {
+    dhikrs: DEFAULT_DHIKRS.map((d) => ({ ...d, aliases: [...d.aliases] })),
+    activeDhikrId: DEFAULT_DHIKRS[0].id,
+    dailyHistory: {},
+    lifetimeCount: 0,
+    lifetimeWords: 0,
+    settings: {
+      ...DEFAULT_SETTINGS,
+      audio: { ...DEFAULT_SETTINGS.audio },
+    },
+  };
+}
+
+export function loadAppState(): AppState {
+  const fallback = createInitialAppState();
+  if (typeof window === 'undefined' || !window.localStorage) {
+    return fallback;
+  }
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw) as Partial<AppState>;
+    const dhikrs: DhikrItem[] =
+      Array.isArray(parsed.dhikrs) && parsed.dhikrs.length > 0
+        ? parsed.dhikrs.map((d) => ({
+            id: String(d.id || `dhikr-${Date.now()}`),
+            title: String(d.title || 'Dhikr'),
+            arabic: String(d.arabic || ''),
+            meaning: String(d.meaning || ''),
+            aliases: Array.isArray(d.aliases) ? d.aliases.map(String) : [],
+            target: typeof d.target === 'number' && d.target > 0 ? Math.floor(d.target) : null,
+            count: typeof d.count === 'number' && d.count >= 0 ? Math.floor(d.count) : 0,
+            totalCompleted:
+              typeof d.totalCompleted === 'number' && d.totalCompleted >= 0
+                ? Math.floor(d.totalCompleted)
+                : 0,
+          }))
+        : fallback.dhikrs;
+
+    const activeDhikrId = dhikrs.some((d) => d.id === parsed.activeDhikrId)
+      ? String(parsed.activeDhikrId)
+      : dhikrs[0].id;
+
+    return {
+      dhikrs,
+      activeDhikrId,
+      dailyHistory:
+        parsed.dailyHistory && typeof parsed.dailyHistory === 'object'
+          ? parsed.dailyHistory
+          : {},
+      lifetimeCount:
+        typeof parsed.lifetimeCount === 'number' && parsed.lifetimeCount >= 0
+          ? parsed.lifetimeCount
+          : 0,
+      lifetimeWords:
+        typeof parsed.lifetimeWords === 'number' && parsed.lifetimeWords >= 0
+          ? parsed.lifetimeWords
+          : 0,
+      settings: {
+        ...DEFAULT_SETTINGS,
+        ...(parsed.settings ?? {}),
+        audio: {
+          ...DEFAULT_SETTINGS.audio,
+          ...(parsed.settings?.audio ?? {}),
+        },
+      },
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+export function saveAppState(state: AppState): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // Ignore storage quota exceptions gracefully
+  }
+}

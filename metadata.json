@@ -1,0 +1,6 @@
+{
+  "name": "Sakinah Tasbih",
+  "description": "Serene Islamic Dhikr & Tasbih counter PWA with voice recognition, universal sound and whisper detection, custom dhikrs, and daily streak tracking.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

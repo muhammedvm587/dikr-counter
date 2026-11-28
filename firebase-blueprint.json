@@ -1,0 +1,244 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user workspace preferences, active dhikr selection, audio calibration, and lifetime recitation totals.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Authenticated Firebase user UID matching the document ID."
+        },
+        "activeDhikrId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Currently selected Dhikr document ID."
+        },
+        "lifetimeCount": {
+          "type": "integer",
+          "description": "Total Dhikr repetitions recited across all time."
+        },
+        "lifetimeWords": {
+          "type": "integer",
+          "description": "Total spoken words recognized across all time."
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["light", "dark", "oled"],
+          "maxLength": 10,
+          "description": "Selected visual theme."
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["voice", "sound", "manual"],
+          "maxLength": 10,
+          "description": "Active counting input mode."
+        },
+        "speechLang": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 16,
+          "pattern": "^[a-zA-Z0-9\\-]+$",
+          "description": "BCP-47 speech recognition language code."
+        },
+        "soundFeedback": {
+          "type": "string",
+          "enum": ["off", "bead", "chime"],
+          "maxLength": 10,
+          "description": "Audio feedback tone style."
+        },
+        "hapticsEnabled": {
+          "type": "boolean",
+          "description": "Whether tactile haptic vibration is enabled."
+        },
+        "wakeLockEnabled": {
+          "type": "boolean",
+          "description": "Whether Screen Wake Lock is enabled while reciting."
+        },
+        "audioSensitivity": {
+          "type": "number",
+          "description": "Universal sound detection sensitivity (0-100)."
+        },
+        "audioCooldownMs": {
+          "type": "integer",
+          "description": "Minimum gap between detected utterances in milliseconds (300-2500)."
+        },
+        "audioNoiseFloorRms": {
+          "type": "number",
+          "description": "Calibrated ambient room noise floor RMS (0-1)."
+        },
+        "audioIsCalibrated": {
+          "type": "boolean",
+          "description": "Whether quick voice calibration has been completed."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last profile update."
+        }
+      },
+      "required": [
+        "uid",
+        "activeDhikrId",
+        "lifetimeCount",
+        "lifetimeWords",
+        "theme",
+        "mode",
+        "speechLang",
+        "soundFeedback",
+        "hapticsEnabled",
+        "wakeLockEnabled",
+        "audioSensitivity",
+        "audioCooldownMs",
+        "audioNoiseFloorRms",
+        "audioIsCalibrated",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Dhikr": {
+      "title": "Dhikr",
+      "description": "A customizable Islamic Dhikr phrase with Arabic script, spoken trigger aliases, target count, and progress.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Transliterated title of the Dhikr."
+        },
+        "arabic": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Optional Arabic text of the Dhikr."
+        },
+        "meaning": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Optional translation or reflection note."
+        },
+        "aliases": {
+          "type": "array",
+          "description": "Bounded list (max 20) of spoken trigger keywords for Mode A speech matching."
+        },
+        "target": {
+          "type": "integer",
+          "description": "Target repetition goal (1-1000000), or null for Unlimited / Open."
+        },
+        "count": {
+          "type": "integer",
+          "description": "Current active repetition count."
+        },
+        "totalCompleted": {
+          "type": "integer",
+          "description": "Lifetime repetitions completed for this Dhikr."
+        },
+        "sortOrder": {
+          "type": "integer",
+          "description": "Display and sequence order index."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when Dhikr was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last Dhikr update."
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "arabic",
+        "meaning",
+        "aliases",
+        "target",
+        "count",
+        "totalCompleted",
+        "sortOrder",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DailyHistory": {
+      "title": "DailyHistory",
+      "description": "Per-day aggregated Dhikr repetition and spoken word counts for streaks and 7-day charts.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "Local calendar date key (YYYY-MM-DD) matching document ID."
+        },
+        "count": {
+          "type": "integer",
+          "description": "Total Dhikr repetitions recited on this date."
+        },
+        "words": {
+          "type": "integer",
+          "description": "Total spoken words counted on this date."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when daily record was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update to daily record."
+        }
+      },
+      "required": [
+        "ownerId",
+        "date",
+        "count",
+        "words",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private root document storing user preferences, calibration, and lifetime stats."
+    },
+    "/users/{userId}/dhikrs/{dhikrId}": {
+      "schema": { "$ref": "#/entities/Dhikr" },
+      "description": "User's private ordered collection of preset and custom Dhikrs."
+    },
+    "/users/{userId}/dailyHistory/{dateKey}": {
+      "schema": { "$ref": "#/entities/DailyHistory" },
+      "description": "User's private daily Dhikr activity logs keyed by YYYY-MM-DD."
+    }
+  }
+}
