@@ -164,6 +164,88 @@ export function recordDailyDecrement(
   };
 }
 
+export interface MostActiveDhikrSnapshot {
+  dhikr: DhikrItem;
+  todayCountForDhikr: number;
+  reason: 'today' | 'session' | 'lifetime' | 'active';
+}
+
+/**
+ * Resolves the user's current most-active Dhikr:
+ * 1. Highest count recorded today in dailyHistory[todayKey].byDhikr
+ * 2. Highest active session count > 0
+ * 3. Highest lifetime totalCompleted > 0
+ * 4. Fallback to activeDhikrId (or first Dhikr)
+ */
+export function findMostActiveDhikr(
+  dhikrs: DhikrItem[],
+  dailyHistory: Record<string, DailyRecord>,
+  todayKey: string,
+  fallbackActiveId: string
+): MostActiveDhikrSnapshot {
+  const byId = new Map(dhikrs.map((d) => [d.id, d]));
+  const todayByDhikr = dailyHistory[todayKey]?.byDhikr ?? {};
+
+  // 1. Most active today
+  let topTodayItem: DhikrItem | null = null;
+  let topTodayCount = 0;
+  for (const [id, cnt] of Object.entries(todayByDhikr)) {
+    const item = byId.get(id);
+    if (item && cnt > topTodayCount) {
+      topTodayCount = cnt;
+      topTodayItem = item;
+    }
+  }
+  if (topTodayItem && topTodayCount > 0) {
+    return {
+      dhikr: topTodayItem,
+      todayCountForDhikr: topTodayCount,
+      reason: 'today',
+    };
+  }
+
+  // 2. Highest active session count
+  let topSessionItem: DhikrItem | null = null;
+  for (const item of dhikrs) {
+    if (item.count > 0 && (!topSessionItem || item.count > topSessionItem.count)) {
+      topSessionItem = item;
+    }
+  }
+  if (topSessionItem) {
+    return {
+      dhikr: topSessionItem,
+      todayCountForDhikr: todayByDhikr[topSessionItem.id] ?? 0,
+      reason: 'session',
+    };
+  }
+
+  // 3. Highest lifetime totalCompleted
+  let topLifetimeItem: DhikrItem | null = null;
+  for (const item of dhikrs) {
+    if (
+      item.totalCompleted > 0 &&
+      (!topLifetimeItem || item.totalCompleted > topLifetimeItem.totalCompleted)
+    ) {
+      topLifetimeItem = item;
+    }
+  }
+  if (topLifetimeItem) {
+    return {
+      dhikr: topLifetimeItem,
+      todayCountForDhikr: todayByDhikr[topLifetimeItem.id] ?? 0,
+      reason: 'lifetime',
+    };
+  }
+
+  // 4. Fallback to active Dhikr
+  const fallback = byId.get(fallbackActiveId) ?? dhikrs[0] ?? DEFAULT_DHIKRS[0];
+  return {
+    dhikr: fallback,
+    todayCountForDhikr: todayByDhikr[fallback.id] ?? 0,
+    reason: 'active',
+  };
+}
+
 /**
  * Moves an item in an array from fromIndex to toIndex immutably.
  */

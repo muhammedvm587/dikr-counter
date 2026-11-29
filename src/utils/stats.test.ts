@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   calculateDailyStreak,
+  findMostActiveDhikr,
   getLast7DaysSeries,
   mergeMissingDefaultDhikrs,
   recordDailyDecrement,
@@ -110,3 +111,32 @@ test('recordDailyDecrement decrements daily count and byDhikr cleanly and clamps
   assert.equal(history['2026-11-28'].words, 0);
   assert.equal(history['2026-11-28'].byDhikr['preset-subhanallah'], undefined);
 });
+
+test('findMostActiveDhikr prioritizes today activity, then session, then lifetime, then active fallback', () => {
+  const list = DEFAULT_DHIKRS.slice(0, 3).map((d) => ({ ...d, count: 0, totalCompleted: 0 }));
+
+  // 1. Fresh state -> falls back to activeDhikrId
+  const fresh = findMostActiveDhikr(list, {}, '2026-11-28', list[1].id);
+  assert.equal(fresh.dhikr.id, list[1].id);
+  assert.equal(fresh.reason, 'active');
+
+  // 2. Lifetime only -> picks highest lifetime
+  list[2].totalCompleted = 40;
+  const lifetime = findMostActiveDhikr(list, {}, '2026-11-28', list[0].id);
+  assert.equal(lifetime.dhikr.id, list[2].id);
+  assert.equal(lifetime.reason, 'lifetime');
+
+  // 3. Active session count -> overrides lifetime
+  list[0].count = 12;
+  const session = findMostActiveDhikr(list, {}, '2026-11-28', list[1].id);
+  assert.equal(session.dhikr.id, list[0].id);
+  assert.equal(session.reason, 'session');
+
+  // 4. Today's dailyHistory activity -> overrides session
+  const history = recordDailyIncrement({}, list[1].id, 19, 19, '2026-11-28');
+  const today = findMostActiveDhikr(list, history, '2026-11-28', list[0].id);
+  assert.equal(today.dhikr.id, list[1].id);
+  assert.equal(today.todayCountForDhikr, 19);
+  assert.equal(today.reason, 'today');
+});
+

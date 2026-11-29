@@ -9,7 +9,9 @@ export type ActiveTab =
   | 'counter'
   | 'dhikrs'
   | 'library'
+  | 'prayer-times'
   | 'qibla'
+  | 'chat'
   | 'history'
   | 'settings';
 

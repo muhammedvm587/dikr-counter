@@ -15,6 +15,7 @@ export interface GeoCoords {
 export interface PresetCity {
   name: string;
   country: string;
+  region?: 'Kerala';
   lat: number;
   lng: number;
 }
@@ -22,9 +23,21 @@ export interface PresetCity {
 export const PRESET_CITIES: PresetCity[] = [
   { name: 'Makkah', country: 'Saudi Arabia', lat: 21.4225, lng: 39.8262 },
   { name: 'Madinah', country: 'Saudi Arabia', lat: 24.4672, lng: 39.6111 },
-  { name: 'Kochi', country: 'India', lat: 9.9312, lng: 76.2673 },
-  { name: 'Kozhikode', country: 'India', lat: 11.2588, lng: 75.7804 },
-  { name: 'Malappuram', country: 'India', lat: 11.051, lng: 76.0711 },
+  // All 14 Kerala districts (for Samastha Kerala Prayer Times & Qibla)
+  { name: 'Kozhikode', country: 'India', region: 'Kerala', lat: 11.2588, lng: 75.7804 },
+  { name: 'Malappuram', country: 'India', region: 'Kerala', lat: 11.051, lng: 76.0711 },
+  { name: 'Kochi', country: 'India', region: 'Kerala', lat: 9.9312, lng: 76.2673 },
+  { name: 'Kannur', country: 'India', region: 'Kerala', lat: 11.8745, lng: 75.3704 },
+  { name: 'Kasaragod', country: 'India', region: 'Kerala', lat: 12.4996, lng: 74.9869 },
+  { name: 'Wayanad', country: 'India', region: 'Kerala', lat: 11.6854, lng: 76.132 },
+  { name: 'Palakkad', country: 'India', region: 'Kerala', lat: 10.7867, lng: 76.6548 },
+  { name: 'Thrissur', country: 'India', region: 'Kerala', lat: 10.5276, lng: 76.2144 },
+  { name: 'Idukki', country: 'India', region: 'Kerala', lat: 9.8494, lng: 76.9809 },
+  { name: 'Kottayam', country: 'India', region: 'Kerala', lat: 9.5916, lng: 76.5222 },
+  { name: 'Alappuzha', country: 'India', region: 'Kerala', lat: 9.4981, lng: 76.3388 },
+  { name: 'Pathanamthitta', country: 'India', region: 'Kerala', lat: 9.2648, lng: 76.787 },
+  { name: 'Kollam', country: 'India', region: 'Kerala', lat: 8.8932, lng: 76.6141 },
+  { name: 'Thiruvananthapuram', country: 'India', region: 'Kerala', lat: 8.5241, lng: 76.9366 },
   { name: 'Bengaluru', country: 'India', lat: 12.9716, lng: 77.5946 },
   { name: 'Mumbai', country: 'India', lat: 19.076, lng: 72.8777 },
   { name: 'New Delhi', country: 'India', lat: 28.6139, lng: 77.209 },

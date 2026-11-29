@@ -5,10 +5,12 @@ import {
   BookMarked,
   BookOpen,
   CircleDot,
+  Clock,
   Cloud,
   Compass,
   Home,
   LogIn,
+  MessageCircle,
   Moon,
   Settings,
   Smartphone,
@@ -20,9 +22,12 @@ import { DhikrManagerView } from './components/DhikrManagerView';
 import { GoalCompletionSheet } from './components/GoalCompletionSheet';
 import { HistoryStatsView } from './components/HistoryStatsView';
 import { HomeView } from './components/HomeView';
+import { IslamicAssistantDrawer } from './components/IslamicAssistantDrawer';
+import { IslamicChatView } from './components/IslamicChatView';
 import { LibrarySectionTab, LibraryView } from './components/LibraryView';
 import { NotificationsSheet } from './components/NotificationsSheet';
 import { OfflineBanner, PWAInstallButton } from './components/PWAInstallButton';
+import { PrayerTimesView } from './components/PrayerTimesView';
 import { QiblaView } from './components/QiblaView';
 import { RecitationMiniBar } from './components/RecitationMiniBar';
 import { SettingsView } from './components/SettingsView';
@@ -30,6 +35,7 @@ import { SilentDimOverlay } from './components/SilentDimOverlay';
 import { TargetPickerSheet } from './components/TargetPickerSheet';
 import { useAutoReciter } from './hooks/useAutoReciter';
 import { useFirebaseAuth } from './hooks/useFirebaseAuth';
+import { useIslamicAssistant } from './hooks/useIslamicAssistant';
 import { useRecitationPlayer } from './hooks/useRecitationPlayer';
 import { useRecognitionEngine } from './hooks/useRecognitionEngine';
 import { useWakeLock } from './hooks/useWakeLock';
@@ -108,6 +114,7 @@ export default function App() {
   const [targetPickerOpen, setTargetPickerOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [silentOverlayOpen, setSilentOverlayOpen] = useState(false);
+  const [assistantDrawerOpen, setAssistantDrawerOpen] = useState(false);
   const [autoOpenNewToken, setAutoOpenNewToken] = useState(0);
   const [activeToast, setActiveToast] = useState<AppNotification | null>(null);
   const [browserNotifPermission, setBrowserNotifPermission] = useState<
@@ -498,6 +505,17 @@ export default function App() {
     applyCountDelta(1, wordEstimate);
   }, [activeDhikr.title, applyCountDelta]);
 
+  const handleQuickIncrementDhikr = useCallback(
+    (dhikrId: string) => {
+      const target =
+        stateRef.current.dhikrs.find((d) => d.id === dhikrId) ?? stateRef.current.dhikrs[0];
+      if (!target) return;
+      const wordEstimate = Math.max(1, target.title.trim().split(/\s+/).length);
+      applyCountDelta(1, wordEstimate, target.id);
+    },
+    [applyCountDelta]
+  );
+
   const handleDecrement = useCallback(() => {
     const current = stateRef.current;
     const targetDhikr =
@@ -675,6 +693,23 @@ export default function App() {
 
   const recitationPlayer = useRecitationPlayer();
 
+  const assistantContext = useMemo(
+    () => ({
+      activePage: activeTab,
+      activeDhikrTitle: activeDhikr.title,
+      activeDhikrArabic: activeDhikr.arabic,
+      todayCount,
+      streakDays,
+      userName: user?.displayName ? user.displayName.split(/\s+/)[0] : undefined,
+    }),
+    [activeTab, activeDhikr.title, activeDhikr.arabic, todayCount, streakDays, user?.displayName]
+  );
+
+  const islamicAssistant = useIslamicAssistant({
+    quranArabicOnly: state.settings.quranArabicOnly,
+    context: assistantContext,
+  });
+
   const autoReciter = useAutoReciter({
     dhikr: activeDhikr,
     preferLang: state.settings.autoReciteLang,
@@ -725,15 +760,23 @@ export default function App() {
         recitationPlayer.isPlaying)
   );
 
-  // Spacebar / Volume Up keyboard shortcuts for effortless silent/hands-free counting
+  // Spacebar / Volume Up keyboard shortcuts for effortless silent/hands-free counting + Ctrl/Cmd+K for Personal AI Assistant
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        if (activeTab === 'chat') return;
+        setAssistantDrawerOpen((prev) => !prev);
+        return;
+      }
+
       if (
         activeTab !== 'counter' ||
         goalSheetOpen ||
         targetPickerOpen ||
         notificationsOpen ||
-        silentOverlayOpen
+        silentOverlayOpen ||
+        assistantDrawerOpen
       ) {
         return;
       }
@@ -760,6 +803,7 @@ export default function App() {
     targetPickerOpen,
     notificationsOpen,
     silentOverlayOpen,
+    assistantDrawerOpen,
     handleManualIncrement,
   ]);
 
@@ -995,7 +1039,9 @@ export default function App() {
     { id: 'counter', label: 'Counter', icon: CircleDot },
     { id: 'dhikrs', label: 'My Dhikrs', icon: BookOpen },
     { id: 'library', label: 'Holy Quran', icon: BookMarked },
+    { id: 'prayer-times', label: 'Prayer Times', icon: Clock },
     { id: 'qibla', label: 'Qibla', icon: Compass },
+    { id: 'chat', label: 'Islamic Guide', icon: MessageCircle },
     { id: 'history', label: 'History', icon: BarChart3 },
     { id: 'settings', label: 'Settings', icon: Settings },
   ];
@@ -1009,8 +1055,8 @@ export default function App() {
     { id: 'counter', mobileLabel: 'Counter', icon: CircleDot },
     { id: 'dhikrs', mobileLabel: 'Dhikrs', icon: BookOpen },
     { id: 'library', mobileLabel: 'Quran', icon: BookMarked },
+    { id: 'prayer-times', mobileLabel: 'Prayers', icon: Clock },
     { id: 'qibla', mobileLabel: 'Qibla', icon: Compass },
-    { id: 'history', mobileLabel: 'Stats', icon: BarChart3 },
   ];
 
   const handleOpenLibrarySection = useCallback((section: LibrarySectionTab) => {
@@ -1169,6 +1215,22 @@ export default function App() {
           <PWAInstallButton variant="compact" />
           <button
             type="button"
+            onClick={() => {
+              if (activeTab === 'chat') return;
+              setAssistantDrawerOpen((prev) => !prev);
+            }}
+            aria-label="Open Personal Islamic Assistant"
+            aria-expanded={assistantDrawerOpen || activeTab === 'chat'}
+            className={`flex h-10 w-10 items-center justify-center rounded-xl hover:bg-[var(--bg-surface-muted)] cursor-pointer ${
+              activeTab === 'chat' || assistantDrawerOpen
+                ? 'text-[var(--accent-emerald-text)] bg-[var(--accent-emerald-soft)]'
+                : 'text-[var(--text-secondary)]'
+            }`}
+          >
+            <MessageCircle className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
             onClick={() => setNotificationsOpen(true)}
             aria-label={`Open notifications${unreadNotifCount > 0 ? `, ${unreadNotifCount} unread` : ''}`}
             className="relative flex h-10 w-10 items-center justify-center rounded-xl text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] cursor-pointer"
@@ -1213,6 +1275,8 @@ export default function App() {
             <HomeView
               dhikrs={state.dhikrs}
               activeDhikr={activeDhikr}
+              dailyHistory={state.dailyHistory}
+              todayKey={todayKey}
               todayCount={todayCount}
               lifetimeCount={state.lifetimeCount}
               streakDays={streakDays}
@@ -1223,6 +1287,7 @@ export default function App() {
               onOpenLibrarySection={handleOpenLibrarySection}
               onOpenAutoRecite={handleOpenAutoRecite}
               onSelectDhikr={handleSelectDhikr}
+              onIncrementDhikr={handleQuickIncrementDhikr}
             />
           )}
 
@@ -1319,7 +1384,19 @@ export default function App() {
             />
           )}
 
+          {activeTab === 'prayer-times' && (
+            <PrayerTimesView onOpenQibla={() => setActiveTab('qibla')} />
+          )}
+
           {activeTab === 'qibla' && <QiblaView />}
+
+          {activeTab === 'chat' && (
+            <IslamicChatView
+              assistant={islamicAssistant}
+              player={recitationPlayer}
+              context={assistantContext}
+            />
+          )}
 
           {activeTab === 'history' && (
             <HistoryStatsView
@@ -1465,6 +1542,23 @@ export default function App() {
         dhikr={activeDhikr}
         onIncrement={handleManualIncrement}
         onClose={() => setSilentOverlayOpen(false)}
+      />
+
+      {/* Personal Islamic AI Assistant available on every page */}
+      <IslamicAssistantDrawer
+        isOpen={assistantDrawerOpen}
+        hideLauncher={silentOverlayOpen || notificationsOpen || goalSheetOpen || targetPickerOpen}
+        miniBarVisible={recitationPlayer.isPlaying || Boolean(recitationPlayer.activeTrack)}
+        activeTab={activeTab}
+        assistant={islamicAssistant}
+        player={recitationPlayer}
+        context={assistantContext}
+        onOpen={() => setAssistantDrawerOpen(true)}
+        onClose={() => setAssistantDrawerOpen(false)}
+        onExpandFullPage={() => {
+          setAssistantDrawerOpen(false);
+          setActiveTab('chat');
+        }}
       />
     </div>
   );
