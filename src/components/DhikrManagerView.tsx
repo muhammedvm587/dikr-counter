@@ -1,18 +1,26 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
   Check,
   Pencil,
   Plus,
+  Search,
+  Square,
   Trash2,
+  Volume2,
   X,
 } from 'lucide-react';
+import { RecitationPlayerHandle } from '../hooks/useRecitationPlayer';
 import { DhikrItem, TARGET_PRESETS } from '../types';
+import { buildDhikrQueue } from '../utils/speechQueue';
 
 interface DhikrManagerViewProps {
   dhikrs: DhikrItem[];
   activeDhikrId: string;
+  autoOpenNewToken?: number;
+  player: RecitationPlayerHandle;
+  quranArabicOnly: boolean;
   onSelectDhikr: (id: string) => void;
   onCreateDhikr: (draft: Omit<DhikrItem, 'id' | 'count' | 'totalCompleted'>) => void;
   onEditDhikr: (id: string, draft: Omit<DhikrItem, 'id' | 'count' | 'totalCompleted'>) => void;
@@ -23,15 +31,32 @@ interface DhikrManagerViewProps {
 export const DhikrManagerView: React.FC<DhikrManagerViewProps> = ({
   dhikrs,
   activeDhikrId,
+  autoOpenNewToken = 0,
+  player,
+  quranArabicOnly,
   onSelectDhikr,
   onCreateDhikr,
   onEditDhikr,
   onDeleteDhikr,
   onReorderDhikr,
 }) => {
+  const [searchQuery, setSearchQuery] = useState('');
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+
+  const visibleDhikrs = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return dhikrs.map((item, idx) => ({ item, idx }));
+    return dhikrs
+      .map((item, idx) => ({ item, idx }))
+      .filter(
+        ({ item }) =>
+          item.title.toLowerCase().includes(q) ||
+          item.arabic.includes(searchQuery.trim()) ||
+          item.aliases.some((a) => a.toLowerCase().includes(q))
+      );
+  }, [dhikrs, searchQuery]);
 
   // Editor form state
   const [title, setTitle] = useState('');
@@ -53,6 +78,24 @@ export const DhikrManagerView: React.FC<DhikrManagerViewProps> = ({
     setFormError(null);
     setEditorOpen(true);
   };
+
+  useEffect(() => {
+    if (autoOpenNewToken > 0) {
+      openNewEditor();
+    }
+  }, [autoOpenNewToken]);
+
+  useEffect(() => {
+    if (!editorOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setEditorOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [editorOpen]);
 
   const openEditEditor = (item: DhikrItem) => {
     setEditingId(item.id);
@@ -91,13 +134,16 @@ export const DhikrManagerView: React.FC<DhikrManagerViewProps> = ({
       .filter(Boolean)
       .slice(0, 20);
 
-    // Ensure at least the title is included for Voice matching if user left aliases blank
+    // Ensure at least the title (and Arabic text if provided) is included for Voice matching
+    const cleanArabic = arabic.trim().slice(0, 300);
     const finalAliases =
-      parsedAliases.length > 0 ? parsedAliases : [cleanTitle.toLowerCase()];
+      parsedAliases.length > 0
+        ? parsedAliases
+        : [cleanTitle.toLowerCase(), ...(cleanArabic ? [cleanArabic] : [])];
 
     const payload = {
       title: cleanTitle.slice(0, 120),
-      arabic: arabic.trim().slice(0, 300),
+      arabic: cleanArabic,
       meaning: meaning.trim().slice(0, 300),
       aliases: finalAliases,
       target: resolvedTarget,
@@ -115,43 +161,102 @@ export const DhikrManagerView: React.FC<DhikrManagerViewProps> = ({
     <div className="flex h-full flex-col overflow-hidden">
       <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col min-h-0 px-4 pt-4 pb-4 lg:px-8 lg:py-6">
         {/* Header row */}
-        <div className="flex items-center justify-between gap-4 pb-4 border-b border-[var(--border-hairline)]">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[var(--border-hairline)]">
           <div>
             <h1 className="font-display text-2xl font-bold text-[var(--text-primary)]">
               My Dhikrs
             </h1>
             <p className="text-xs text-[var(--text-muted)]">
-              {dhikrs.length} saved · Select one to recite or reorder your sequence
+              {dhikrs.length} saved · Select one to recite, hear aloud, or reorder
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={openNewEditor}
-            className="flex min-h-[44px] items-center gap-1.5 rounded-xl px-4 text-xs font-semibold text-white whitespace-nowrap shrink-0 cursor-pointer"
-            style={{ backgroundColor: 'var(--accent-emerald-btn)' }}
-          >
-            <Plus className="h-4 w-4" />
-            New Dhikr
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                if (player.isPlaying && player.playlistTitle === 'All Saved Dhikrs') {
+                  player.stop();
+                } else {
+                  player.playTracks(buildDhikrQueue(dhikrs), 'All Saved Dhikrs', 0);
+                }
+              }}
+              className="flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-surface-muted)] whitespace-nowrap cursor-pointer"
+            >
+              {player.isPlaying && player.playlistTitle === 'All Saved Dhikrs' ? (
+                <>
+                  <Square className="h-3.5 w-3.5 text-[var(--accent-gold)] fill-current" />
+                  Stop All
+                </>
+              ) : (
+                <>
+                  <Volume2 className="h-4 w-4 text-[var(--accent-emerald-text)]" />
+                  Hear All
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={openNewEditor}
+              className="flex min-h-[44px] items-center gap-1.5 rounded-xl px-4 text-xs font-semibold text-white whitespace-nowrap shrink-0 cursor-pointer"
+              style={{ backgroundColor: 'var(--accent-emerald-btn)' }}
+            >
+              <Plus className="h-4 w-4" />
+              New Dhikr
+            </button>
+          </div>
+        </div>
+
+        {/* Search bar for Dhikrs & Salawats */}
+        <div className="relative mt-3">
+          <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search Dhikrs & Salawats (e.g. Nariyyah, Latif, Swalat, Munjiyyah)..."
+            aria-label="Search Dhikrs"
+            className="min-h-[42px] w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)] pl-10 pr-4 text-sm text-[var(--text-primary)] focus:outline-2 focus:outline-[var(--accent-emerald)]"
+          />
         </div>
 
         {/* Scrollable Dhikr List */}
-        <div className="mt-4 flex-1 space-y-2.5 overflow-y-auto scroll-quiet pb-4">
-          {dhikrs.map((item, idx) => {
+        <div className="mt-3 flex-1 space-y-2.5 overflow-y-auto scroll-quiet pb-4">
+          {visibleDhikrs.length === 0 ? (
+            <div className="rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-8 text-center">
+              <p className="text-sm font-semibold text-[var(--text-primary)]">
+                No matching Dhikrs found
+              </p>
+              <p className="mt-1 text-xs text-[var(--text-muted)]">
+                Try a different keyword or clear your search filter.
+              </p>
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                className="mt-4 min-h-[40px] rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface-muted)] px-4 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] cursor-pointer"
+              >
+                Clear search
+              </button>
+            </div>
+          ) : (
+            visibleDhikrs.map(({ item, idx }) => {
             const isActive = item.id === activeDhikrId;
+            const isHearingThis = player.isPlaying && player.activeTrackId === `dhikr-${item.id}`;
             const pct = item.target ? Math.min(100, Math.round((item.count / item.target) * 100)) : 0;
 
             return (
               <div
                 key={item.id}
                 className={`rounded-2xl border p-4 transition-colors ${
-                  isActive
+                  isHearingThis
+                    ? 'border-[var(--accent-gold)] bg-[var(--bg-surface)]'
+                    : isActive
                     ? 'border-[var(--accent-emerald)] bg-[var(--bg-surface)]'
                     : 'border-[var(--border-hairline)] bg-[var(--bg-surface)]'
                 }`}
               >
-                <div className="flex items-start justify-between gap-3">
+                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                   <button
                     type="button"
                     onClick={() => onSelectDhikr(item.id)}
@@ -170,14 +275,14 @@ export const DhikrManagerView: React.FC<DhikrManagerViewProps> = ({
 
                     {item.arabic && (
                       <p
-                        className="mt-0.5 font-arabic text-xl text-[var(--accent-emerald-text)] truncate"
+                        className="mt-0.5 py-0.5 font-arabic text-left text-xl leading-[1.8] text-[var(--accent-emerald-text)] line-clamp-2"
                         dir="rtl"
                       >
                         {item.arabic}
                       </p>
                     )}
 
-                    {item.meaning && (
+                    {!quranArabicOnly && item.meaning && (
                       <p className="mt-0.5 text-xs text-[var(--text-muted)] line-clamp-1">
                         {item.meaning}
                       </p>
@@ -205,14 +310,38 @@ export const DhikrManagerView: React.FC<DhikrManagerViewProps> = ({
                     )}
                   </button>
 
-                  {/* Accessible Reorder + Edit + Delete Controls */}
-                  <div className="flex items-center gap-1 shrink-0">
+                  {/* Accessible Hear + Reorder + Edit + Delete Controls */}
+                  <div className="flex items-center justify-end gap-1 pt-2 border-t border-[var(--border-hairline)] sm:border-t-0 sm:pt-0 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        player.toggleSingle({
+                          id: `dhikr-${item.id}`,
+                          label: item.title,
+                          arabicText: item.arabic || item.title,
+                          fallbackText: item.title,
+                          lang: item.arabic ? 'ar-SA' : 'en-US',
+                        })
+                      }
+                      aria-label={isHearingThis ? `Stop hearing ${item.title}` : `Hear ${item.title}`}
+                      className={`flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl cursor-pointer ${
+                        isHearingThis
+                          ? 'bg-[var(--accent-gold-soft)] text-[var(--accent-gold)]'
+                          : 'text-[var(--accent-emerald-text)] hover:bg-[var(--bg-surface-muted)]'
+                      }`}
+                    >
+                      {isHearingThis ? (
+                        <Square className="h-3.5 w-3.5 fill-current" />
+                      ) : (
+                        <Volume2 className="h-4 w-4" />
+                      )}
+                    </button>
                     <button
                       type="button"
                       onClick={() => onReorderDhikr(idx, idx - 1)}
                       disabled={idx === 0}
                       aria-label={`Move ${item.title} up`}
-                      className="flex h-10 w-10 items-center justify-center rounded-xl text-[var(--text-muted)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)] disabled:opacity-30 cursor-pointer"
+                      className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl text-[var(--text-muted)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)] disabled:opacity-30 cursor-pointer"
                     >
                       <ArrowUp className="h-4 w-4" />
                     </button>
@@ -272,7 +401,8 @@ export const DhikrManagerView: React.FC<DhikrManagerViewProps> = ({
                 </div>
               </div>
             );
-          })}
+          })
+          )}
         </div>
       </div>
 
@@ -283,6 +413,9 @@ export const DhikrManagerView: React.FC<DhikrManagerViewProps> = ({
           role="dialog"
           aria-modal="true"
           aria-labelledby="dhikr-editor-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setEditorOpen(false);
+          }}
         >
           <div className="flex max-h-[92dvh] w-full max-w-lg flex-col rounded-t-3xl sm:rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-2xl pb-safe">
             <div className="flex items-center justify-between border-b border-[var(--border-hairline)] px-6 py-4">
@@ -432,7 +565,7 @@ export const DhikrManagerView: React.FC<DhikrManagerViewProps> = ({
                 <button
                   type="submit"
                   className="flex min-h-[46px] flex-1 items-center justify-center gap-1.5 rounded-xl text-sm font-semibold text-white cursor-pointer"
-                  style={{ backgroundColor: 'var(--accent-emerald)' }}
+                  style={{ backgroundColor: 'var(--accent-emerald-btn)' }}
                 >
                   <Check className="h-4 w-4" />
                   {editingId ? 'Save Changes' : 'Create Dhikr'}

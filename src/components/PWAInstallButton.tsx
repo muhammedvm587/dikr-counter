@@ -16,7 +16,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'c
         <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4">
           <p className="text-sm font-medium text-[var(--text-primary)]">App Installed</p>
           <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-            Sakinah Tasbih is running in standalone app mode and works offline.
+            Tasbeehly is running in standalone app mode and works offline.
           </p>
         </div>
       );
@@ -55,7 +55,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'c
         <div className="min-w-0">
           <p className="text-sm font-semibold text-[var(--text-primary)]">Add to Home Screen</p>
           <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-            Install Sakinah Tasbih for full-screen offline recitation and quick access.
+            Install Tasbeehly for full-screen offline recitation and quick access.
           </p>
         </div>
         <button
@@ -86,7 +86,7 @@ const IOSInstallDialog: React.FC<{ onClose: () => void; isIOS: boolean }> = ({
     <div className="w-full max-w-sm rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 shadow-2xl">
       <div className="flex items-center justify-between">
         <h3 id="install-guide-title" className="text-base font-semibold text-[var(--text-primary)]">
-          {isIOS ? 'Install on iPhone or iPad' : 'Install Sakinah Tasbih'}
+          {isIOS ? 'Install on iPhone or iPad' : 'Install Tasbeehly'}
         </h3>
         <button
           type="button"
@@ -116,7 +116,7 @@ const IOSInstallDialog: React.FC<{ onClose: () => void; isIOS: boolean }> = ({
             </li>
             <li className="flex items-start gap-2.5">
               <span className="font-mono-num font-semibold text-[var(--accent-emerald-text)]">3.</span>
-              <span>Tap Add to launch Sakinah like a native app.</span>
+              <span>Tap Add to launch Tasbeehly like a native app.</span>
             </li>
           </>
         ) : (

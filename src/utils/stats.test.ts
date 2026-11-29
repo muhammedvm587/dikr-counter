@@ -3,11 +3,13 @@ import assert from 'node:assert/strict';
 import {
   calculateDailyStreak,
   getLast7DaysSeries,
+  mergeMissingDefaultDhikrs,
+  recordDailyDecrement,
   recordDailyIncrement,
   reorderList,
   shiftDateKey,
 } from './stats';
-import type { DailyRecord } from '../types';
+import { DEFAULT_DHIKRS, DEFAULT_SETTINGS, type DailyRecord } from '../types';
 
 test('shiftDateKey shifts dates across month boundaries accurately', () => {
   assert.equal(shiftDateKey('2026-03-01', -1), '2026-02-28');
@@ -50,4 +52,61 @@ test('reorderList moves items cleanly without mutating original array', () => {
   const moved = reorderList(original, 2, 0);
   assert.deepEqual(moved, ['c', 'a', 'b', 'd']);
   assert.deepEqual(original, ['a', 'b', 'c', 'd']);
+});
+
+test('all Kerala Sunni DEFAULT_DHIKRS obey Firestore security rule field limits', () => {
+  assert.ok(DEFAULT_DHIKRS.length >= 20);
+  assert.equal(DEFAULT_SETTINGS.quranArabicOnly, true);
+  const seenIds = new Set<string>();
+  for (const d of DEFAULT_DHIKRS) {
+    assert.ok(!seenIds.has(d.id), `Duplicate preset id: ${d.id}`);
+    seenIds.add(d.id);
+    assert.match(d.id, /^[a-zA-Z0-9_-]+$/);
+    assert.ok(d.title.length >= 1 && d.title.length <= 120, `Title too long: ${d.id}`);
+    assert.ok(d.arabic.length >= 1 && d.arabic.length <= 300, `Arabic too long (${d.arabic.length}): ${d.id}`);
+    assert.ok(d.meaning.length <= 300, `Meaning too long (${d.meaning.length}): ${d.id}`);
+    assert.ok(d.aliases.length >= 1 && d.aliases.length <= 20, `Aliases invalid: ${d.id}`);
+    for (const a of d.aliases) {
+      assert.ok(a.length <= 120, `Alias too long: ${d.id}`);
+    }
+  }
+});
+
+test('mergeMissingDefaultDhikrs appends new Kerala Sunni presets without losing user counts or custom Dhikrs', () => {
+  const existing = [
+    { ...DEFAULT_DHIKRS[0], count: 17, totalCompleted: 99 },
+    {
+      id: 'custom-mine',
+      title: 'My Custom Dua',
+      arabic: 'رَبَّنَا آتِنَا',
+      meaning: '',
+      aliases: ['rabbana'],
+      target: 33,
+      count: 5,
+      totalCompleted: 5,
+    },
+  ];
+  const merged = mergeMissingDefaultDhikrs(existing);
+  assert.equal(merged.length, DEFAULT_DHIKRS.length + 1);
+  assert.equal(merged[0].count, 17);
+  assert.equal(merged[0].totalCompleted, 99);
+  assert.equal(merged[1].id, 'custom-mine');
+  assert.ok(merged.some((d) => d.id === 'preset-salat-nariyyah'));
+  assert.ok(merged.some((d) => d.id === 'preset-yalatif'));
+});
+
+test('recordDailyDecrement decrements daily count and byDhikr cleanly and clamps at zero', () => {
+  let history: Record<string, DailyRecord> = {};
+  history = recordDailyIncrement(history, 'preset-subhanallah', 3, 3, '2026-11-28');
+  assert.equal(history['2026-11-28'].count, 3);
+  assert.equal(history['2026-11-28'].byDhikr['preset-subhanallah'], 3);
+
+  history = recordDailyDecrement(history, 'preset-subhanallah', 1, 1, '2026-11-28');
+  assert.equal(history['2026-11-28'].count, 2);
+  assert.equal(history['2026-11-28'].byDhikr['preset-subhanallah'], 2);
+
+  history = recordDailyDecrement(history, 'preset-subhanallah', 5, 5, '2026-11-28');
+  assert.equal(history['2026-11-28'].count, 0);
+  assert.equal(history['2026-11-28'].words, 0);
+  assert.equal(history['2026-11-28'].byDhikr['preset-subhanallah'], undefined);
 });

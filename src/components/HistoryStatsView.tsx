@@ -1,7 +1,18 @@
 import React, { useMemo, useState } from 'react';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
 import { DailyRecord, DhikrItem } from '../types';
 import {
   calculateDailyStreak,
+  DayChartBar,
   getLast7DaysSeries,
   toLocalDateKey,
 } from '../utils/stats';
@@ -12,6 +23,66 @@ interface HistoryStatsViewProps {
   lifetimeCount: number;
   lifetimeWords: number;
 }
+
+interface CustomTooltipProps {
+  active?: boolean;
+  payload?: Array<{ payload: DayChartBar }>;
+}
+
+const DailyTrendTooltip: React.FC<CustomTooltipProps> = ({ active, payload }) => {
+  if (!active || !payload || payload.length === 0) return null;
+  const point = payload[0].payload;
+  return (
+    <div className="rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 py-2.5 shadow-lg">
+      <p className="text-xs font-semibold text-[var(--text-primary)]">
+        {point.isToday ? `Today (${point.dayShort} ${point.dayNum})` : `${point.dayShort}, ${point.dateKey}`}
+      </p>
+      <p className="mt-1 font-mono-num text-sm font-semibold text-[var(--accent-emerald-text)]">
+        {point.count.toLocaleString()} {point.count === 1 ? 'repetition' : 'repetitions'}
+      </p>
+      <p className="font-mono-num text-[11px] text-[var(--text-muted)]">
+        {point.words.toLocaleString()} words recited
+      </p>
+    </div>
+  );
+};
+
+interface DayTickProps {
+  x?: number;
+  y?: number;
+  payload?: { value: string };
+  series: DayChartBar[];
+  selectedKey: string;
+}
+
+const DayAxisTick: React.FC<DayTickProps> = ({ x = 0, y = 0, payload, series, selectedKey }) => {
+  const item = series.find((d) => d.dateKey === payload?.value);
+  if (!item) return null;
+  const isSelected = item.dateKey === selectedKey;
+  return (
+    <g transform={`translate(${x},${y})`}>
+      <text
+        x={0}
+        y={12}
+        textAnchor="middle"
+        fill={isSelected ? 'var(--text-primary)' : 'var(--text-muted)'}
+        fontSize={11}
+        fontWeight={isSelected ? 600 : 500}
+      >
+        {item.dayShort}
+      </text>
+      <text
+        x={0}
+        y={25}
+        textAnchor="middle"
+        fill="var(--text-muted)"
+        fontSize={10}
+      >
+        {item.dayNum}
+      </text>
+    </g>
+  );
+};
 
 export const HistoryStatsView: React.FC<HistoryStatsViewProps> = ({
   dhikrs,
@@ -47,6 +118,8 @@ export const HistoryStatsView: React.FC<HistoryStatsViewProps> = ({
     () => chartSeries.reduce((acc, d) => acc + d.count, 0),
     [chartSeries]
   );
+
+  const dailyAverage = Math.round(weekTotal / 7);
 
   return (
     <div className="flex h-full flex-col overflow-hidden">
@@ -109,70 +182,118 @@ export const HistoryStatsView: React.FC<HistoryStatsViewProps> = ({
           </div>
         </div>
 
-        {/* 7-Day Interactive Bar Chart */}
+        {/* 7-Day Interactive Recharts Bar Chart */}
         <section
           aria-label="7-day Dhikr bar chart"
+          data-testid="recharts-7day-trend"
           className="rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5"
         >
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <div>
-              <h2 className="text-sm font-semibold text-[var(--text-primary)]">Last 7 Days</h2>
+              <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+                Last 7 Days Trend
+              </h2>
               <p className="text-xs text-[var(--text-muted)] font-mono-num">
                 {selectedDay.isToday ? 'Today' : selectedDay.dateKey} ·{' '}
                 {selectedDay.count.toLocaleString()} repetitions ·{' '}
                 {selectedDay.words.toLocaleString()} words
               </p>
             </div>
-            <span className="font-mono-num text-xs font-medium text-[var(--text-secondary)]">
-              7-day total: {weekTotal.toLocaleString()}
-            </span>
+            <div className="flex items-center gap-3 font-mono-num text-xs text-[var(--text-secondary)]">
+              <span>Total: {weekTotal.toLocaleString()}</span>
+              <span aria-hidden="true">·</span>
+              <span>Avg: {dailyAverage.toLocaleString()}/day</span>
+            </div>
           </div>
 
-          <div className="mt-6 grid h-44 grid-cols-7 items-end gap-2 sm:gap-4">
-            {chartSeries.map((bar) => {
-              const isSelected = bar.dateKey === selectedDay.dateKey;
-              return (
-                <button
-                  key={bar.dateKey}
-                  type="button"
-                  onClick={() => setSelectedDayKey(bar.dateKey)}
-                  aria-label={`${bar.dayShort} ${bar.dayNum}: ${bar.count} repetitions`}
-                  className="group flex h-full flex-col items-center justify-end gap-2 focus-visible:outline-2 focus-visible:outline-[var(--accent-gold)] rounded-xl cursor-pointer"
-                >
-                  <span className="font-mono-num text-[11px] text-[var(--text-muted)] group-hover:text-[var(--text-primary)]">
-                    {bar.count > 0 ? bar.count : ''}
-                  </span>
-                  <div className="flex w-full max-w-[36px] flex-1 items-end rounded-xl bg-[var(--bg-surface-muted)] p-0.5">
-                    <div
-                      className="w-full rounded-[10px] transition-all duration-300"
-                      style={{
-                        height: bar.count === 0 ? '4px' : `${bar.heightPct}%`,
-                        backgroundColor: bar.isToday
-                          ? 'var(--accent-gold)'
-                          : isSelected
-                          ? 'var(--accent-emerald)'
-                          : 'var(--accent-emerald)',
-                        opacity: bar.count === 0 ? 0.25 : isSelected || bar.isToday ? 1 : 0.65,
-                      }}
+          <div className="mt-5 h-56 w-full min-w-0">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart
+                data={chartSeries}
+                margin={{ top: 10, right: 8, left: -12, bottom: 16 }}
+                barCategoryGap="24%"
+              >
+                <CartesianGrid
+                  vertical={false}
+                  stroke="var(--border-hairline)"
+                  strokeDasharray="3 4"
+                />
+                <XAxis
+                  dataKey="dateKey"
+                  axisLine={false}
+                  tickLine={false}
+                  interval={0}
+                  tick={(props) => (
+                    <DayAxisTick
+                      x={Number(props.x)}
+                      y={Number(props.y)}
+                      payload={props.payload}
+                      series={chartSeries}
+                      selectedKey={selectedDay.dateKey}
                     />
-                  </div>
-                  <div className="flex flex-col items-center leading-tight">
-                    <span
-                      className={`text-[11px] font-medium ${
-                        isSelected
-                          ? 'text-[var(--text-primary)] font-semibold'
-                          : 'text-[var(--text-muted)]'
-                      }`}
-                    >
-                      {bar.dayShort}
-                    </span>
-                    <span className="font-mono-num text-[10px] text-[var(--text-muted)]">
-                      {bar.dayNum}
-                    </span>
-                  </div>
-                </button>
-              );
-            })}
+                  )}
+                />
+                <YAxis
+                  allowDecimals={false}
+                  axisLine={false}
+                  tickLine={false}
+                  width={42}
+                  domain={[0, (dataMax: number) => Math.max(10, Math.ceil(dataMax * 1.15))]}
+                  tick={{ fill: 'var(--text-muted)', fontSize: 11 }}
+                />
+                <Tooltip
+                  cursor={{ fill: 'var(--bg-surface-muted)', radius: 10, opacity: 0.55 }}
+                  content={<DailyTrendTooltip />}
+                />
+                <Bar
+                  dataKey="count"
+                  name="Dhikr Count"
+                  radius={[8, 8, 3, 3]}
+                  maxBarSize={40}
+                  minPointSize={4}
+                  onClick={(barData) => {
+                    const key = (barData as { dateKey?: string } | undefined)?.dateKey;
+                    if (key) setSelectedDayKey(key);
+                  }}
+                  style={{ cursor: 'pointer' }}
+                >
+                  {chartSeries.map((entry) => {
+                    const isSelected = entry.dateKey === selectedDay.dateKey;
+                    const fillColor = entry.isToday
+                      ? 'var(--accent-gold)'
+                      : 'var(--accent-emerald)';
+                    const fillOpacity =
+                      entry.count === 0 ? 0.22 : entry.isToday || isSelected ? 1 : 0.72;
+                    return (
+                      <Cell
+                        key={entry.dateKey}
+                        fill={fillColor}
+                        fillOpacity={fillOpacity}
+                      />
+                    );
+                  })}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+
+          <div className="mt-2 flex items-center justify-end gap-4 text-[11px] text-[var(--text-muted)]">
+            <span className="flex items-center gap-1.5">
+              <span
+                className="inline-block h-2.5 w-2.5 rounded-xs"
+                style={{ backgroundColor: 'var(--accent-emerald)', opacity: 0.85 }}
+                aria-hidden="true"
+              />
+              Past 6 days
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span
+                className="inline-block h-2.5 w-2.5 rounded-xs"
+                style={{ backgroundColor: 'var(--accent-gold)' }}
+                aria-hidden="true"
+              />
+              Today
+            </span>
           </div>
         </section>
 
@@ -193,7 +314,7 @@ export const HistoryStatsView: React.FC<HistoryStatsViewProps> = ({
                   </p>
                   {item.arabic && (
                     <p
-                      className="font-arabic text-base text-[var(--text-muted)] truncate"
+                      className="py-0.5 font-arabic text-base leading-[1.7] text-[var(--text-muted)] line-clamp-1"
                       dir="rtl"
                     >
                       {item.arabic}

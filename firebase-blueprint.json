@@ -76,6 +76,22 @@
           "type": "boolean",
           "description": "Whether quick voice calibration has been completed."
         },
+        "notificationsEnabled": {
+          "type": "boolean",
+          "description": "Whether browser push reminder notifications are enabled."
+        },
+        "morningReminder": {
+          "type": "string",
+          "maxLength": 5,
+          "pattern": "^(|[0-2][0-9]:[0-5][0-9])$",
+          "description": "Optional daily morning Dhikr reminder time in HH:MM format."
+        },
+        "eveningReminder": {
+          "type": "string",
+          "maxLength": 5,
+          "pattern": "^(|[0-2][0-9]:[0-5][0-9])$",
+          "description": "Optional daily evening Dhikr reminder time in HH:MM format."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",

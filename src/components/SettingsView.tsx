@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { User } from 'firebase/auth';
 import {
+  Bell,
   Cloud,
   LogIn,
   LogOut,
@@ -30,8 +31,14 @@ interface SettingsViewProps {
   isSigningIn: boolean;
   authError: string | null;
   cloudSyncStatus: 'local' | 'syncing' | 'synced' | 'error';
+  browserNotifPermission: NotificationPermission | 'unsupported';
+  unreadNotifCount: number;
   onUpdateSettings: (patch: Partial<AppSettings>) => void;
   onUpdateAudio: (patch: Partial<AppSettings['audio']>) => void;
+  onUpdateNotifications: (patch: Partial<AppSettings['notifications']>) => void;
+  onEnableBrowserPush: () => void;
+  onOpenNotificationCenter: () => void;
+  onSendTestNotification: () => void;
   onRunCalibration: () => void;
   onSignInGoogle: () => void;
   onSignOut: () => void;
@@ -49,8 +56,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   isSigningIn,
   authError,
   cloudSyncStatus,
+  browserNotifPermission,
+  unreadNotifCount,
   onUpdateSettings,
   onUpdateAudio,
+  onUpdateNotifications,
+  onEnableBrowserPush,
+  onOpenNotificationCenter,
+  onSendTestNotification,
   onRunCalibration,
   onSignInGoogle,
   onSignOut,
@@ -174,6 +187,47 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
         </section>
 
+        {/* Quran & Arabic-Only Reading Settings */}
+        <section className="rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 space-y-3.5">
+          <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+            Quran &amp; Reading Display
+          </h2>
+
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <p className="text-sm font-medium text-[var(--text-primary)]">
+                Quran Arabic Only (Hide English Meanings)
+              </p>
+              <p className="text-xs text-[var(--text-muted)]">
+                Display pure Arabic without English meanings across Quran and Dhikrs
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={settings.quranArabicOnly}
+              aria-label="Toggle Quran Arabic Only mode"
+              onClick={() => onUpdateSettings({ quranArabicOnly: !settings.quranArabicOnly })}
+              className={`relative h-7 w-12 shrink-0 rounded-full transition-colors cursor-pointer ${
+                settings.quranArabicOnly ? 'bg-[var(--accent-emerald)]' : 'bg-[var(--border-strong)]'
+              }`}
+            >
+              <span
+                className={`block h-5 w-5 rounded-full bg-white shadow-xs transition-transform ${
+                  settings.quranArabicOnly ? 'translate-x-6' : 'translate-x-1'
+                }`}
+              />
+            </button>
+          </div>
+
+          <div className="flex items-center justify-between gap-3 border-t border-[var(--border-hairline)] pt-3 text-xs">
+            <span className="text-[var(--text-secondary)]">Quran Surah Voice</span>
+            <span className="font-semibold text-[var(--accent-emerald-text)]">
+              Sheikh Mishary Rashid Alafasy
+            </span>
+          </div>
+        </section>
+
         {/* Feedback & Wake Lock */}
         <section className="rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 space-y-4">
           <h2 className="text-sm font-semibold text-[var(--text-primary)]">
@@ -267,6 +321,142 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
         </section>
 
+        {/* Notifications & Daily Dhikr Reminders */}
+        <section className="rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Bell className="h-4 w-4 text-[var(--accent-gold)]" />
+              <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+                Notifications &amp; Reminders
+              </h2>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={onSendTestNotification}
+                className="min-h-[38px] rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface-muted)] px-3 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] whitespace-nowrap cursor-pointer"
+              >
+                Test Alert
+              </button>
+              <button
+                type="button"
+                onClick={onOpenNotificationCenter}
+                className="min-h-[38px] rounded-xl px-3 text-xs font-semibold text-white whitespace-nowrap cursor-pointer"
+                style={{ backgroundColor: 'var(--accent-emerald-btn)' }}
+              >
+                Activity Log{unreadNotifCount > 0 ? ` (${unreadNotifCount})` : ''}
+              </button>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <p className="text-sm font-medium text-[var(--text-primary)]">Device Push Alerts</p>
+              <p className="text-xs text-[var(--text-muted)]">
+                {browserNotifPermission === 'unsupported'
+                  ? 'Browser push notifications are not supported here (in-app alerts remain active)'
+                  : browserNotifPermission === 'denied'
+                  ? 'Blocked in browser settings — in-app notifications still work'
+                  : settings.notifications.browserEnabled && browserNotifPermission === 'granted'
+                  ? 'Enabled for target cycles, streaks, data changes, and reminders'
+                  : 'Receive system alerts for Dhikr cycles, streaks, and daily reminders'}
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={
+                settings.notifications.browserEnabled && browserNotifPermission === 'granted'
+              }
+              aria-label="Toggle Device Push Alerts"
+              onClick={() => {
+                if (settings.notifications.browserEnabled && browserNotifPermission === 'granted') {
+                  onUpdateNotifications({ browserEnabled: false });
+                } else {
+                  onEnableBrowserPush();
+                }
+              }}
+              className={`relative h-7 w-12 shrink-0 rounded-full transition-colors cursor-pointer ${
+                settings.notifications.browserEnabled && browserNotifPermission === 'granted'
+                  ? 'bg-[var(--accent-emerald)]'
+                  : 'bg-[var(--border-strong)]'
+              }`}
+            >
+              <span
+                className={`block h-5 w-5 rounded-full bg-white shadow-xs transition-transform ${
+                  settings.notifications.browserEnabled && browserNotifPermission === 'granted'
+                    ? 'translate-x-6'
+                    : 'translate-x-1'
+                }`}
+              />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 border-t border-[var(--border-hairline)] pt-3.5">
+            {(
+              [
+                { key: 'goalAlerts', label: 'Target Cycles' },
+                { key: 'streakAlerts', label: 'Streaks & Milestones' },
+                { key: 'dataSyncAlerts', label: 'Dhikr & Cloud Sync' },
+              ] as const
+            ).map((item) => {
+              const checked = settings.notifications[item.key];
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  role="switch"
+                  aria-checked={checked}
+                  onClick={() => onUpdateNotifications({ [item.key]: !checked })}
+                  className={`flex min-h-[44px] items-center justify-between gap-2 rounded-xl border px-3 text-xs font-semibold cursor-pointer ${
+                    checked
+                      ? 'border-[var(--accent-emerald)] bg-[var(--accent-emerald-soft)] text-[var(--accent-emerald-text)]'
+                      : 'border-[var(--border-hairline)] bg-[var(--bg-surface-muted)] text-[var(--text-secondary)]'
+                  }`}
+                >
+                  <span className="truncate">{item.label}</span>
+                  <span>{checked ? 'On' : 'Off'}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 border-t border-[var(--border-hairline)] pt-3.5">
+            <div>
+              <label
+                htmlFor="morning-reminder-time"
+                className="block text-xs font-medium text-[var(--text-secondary)]"
+              >
+                Morning Adhkar Reminder
+              </label>
+              <input
+                id="morning-reminder-time"
+                type="time"
+                value={settings.notifications.morningReminder}
+                onChange={(e) => onUpdateNotifications({ morningReminder: e.target.value })}
+                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-3 text-sm font-mono-num text-[var(--text-primary)]"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="evening-reminder-time"
+                className="block text-xs font-medium text-[var(--text-secondary)]"
+              >
+                Evening Adhkar Reminder
+              </label>
+              <input
+                id="evening-reminder-time"
+                type="time"
+                value={settings.notifications.eveningReminder}
+                onChange={(e) => onUpdateNotifications({ eveningReminder: e.target.value })}
+                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-3 text-sm font-mono-num text-[var(--text-primary)]"
+              />
+            </div>
+          </div>
+        </section>
+
         {/* Voice & Universal Sound Calibration */}
         <section className="rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 space-y-4">
           <h2 className="text-sm font-semibold text-[var(--text-primary)]">
@@ -278,7 +468,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               htmlFor="settings-speech-lang"
               className="block text-xs font-medium text-[var(--text-secondary)]"
             >
-              Speech Recognition Language (Mode A)
+              Speech Recognition Language
             </label>
             <select
               id="settings-speech-lang"

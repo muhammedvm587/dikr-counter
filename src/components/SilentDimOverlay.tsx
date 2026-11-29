@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { X } from 'lucide-react';
 import { DhikrItem } from '../types';
 
@@ -15,6 +15,17 @@ export const SilentDimOverlay: React.FC<SilentDimOverlayProps> = ({
   onIncrement,
   onClose,
 }) => {
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   return (
@@ -45,16 +56,16 @@ export const SilentDimOverlay: React.FC<SilentDimOverlayProps> = ({
         className="flex flex-1 flex-col items-center justify-center px-6 text-center focus:outline-none active:bg-neutral-950 transition-colors cursor-pointer"
       >
         {dhikr.arabic && (
-          <p className="font-arabic text-3xl text-neutral-500" dir="rtl">
+          <p className="font-arabic py-1 text-3xl leading-[1.8] text-neutral-500 line-clamp-2" dir="rtl">
             {dhikr.arabic}
           </p>
         )}
         <p className="mt-2 text-sm text-neutral-600">{dhikr.title}</p>
         <span className="mt-8 font-mono-num text-7xl font-medium text-neutral-300">
-          {dhikr.count}
+          {dhikr.count.toLocaleString()}
         </span>
         <span className="mt-3 font-mono-num text-sm text-neutral-600">
-          {dhikr.target ? `of ${dhikr.target}` : 'Open target'}
+          {dhikr.target ? `of ${dhikr.target.toLocaleString()}` : 'Open target'}
         </span>
       </button>
     </div>

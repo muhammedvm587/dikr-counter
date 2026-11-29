@@ -70,6 +70,11 @@ function sanitizeSpeechLang(lang: string): string {
   return clean.length >= 2 && LANG_REGEX.test(clean) ? clean : 'en-US';
 }
 
+function sanitizeReminderTime(val: unknown): string {
+  const s = typeof val === 'string' ? val.trim() : '';
+  return /^(|[0-2][0-9]:[0-5][0-9])$/.test(s) ? s : '';
+}
+
 export interface CloudProfileData {
   activeDhikrId: string;
   lifetimeCount: number;
@@ -116,6 +121,9 @@ export async function ensureUserProfileAndSeed(
       audioCooldownMs: clampInt(localState.settings.audio.cooldownMs, 300, 2500),
       audioNoiseFloorRms: clampFloat(localState.settings.audio.noiseFloorRms, 0, 1),
       audioIsCalibrated: Boolean(localState.settings.audio.isCalibrated),
+      notificationsEnabled: Boolean(localState.settings.notifications.browserEnabled),
+      morningReminder: sanitizeReminderTime(localState.settings.notifications.morningReminder),
+      eveningReminder: sanitizeReminderTime(localState.settings.notifications.eveningReminder),
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
@@ -192,11 +200,16 @@ export function subscribeUserWorkspace(
           theme: sanitizeTheme(String(d.theme || DEFAULT_SETTINGS.theme)),
           mode: sanitizeMode(String(d.mode || DEFAULT_SETTINGS.mode)),
           speechLang: sanitizeSpeechLang(String(d.speechLang || DEFAULT_SETTINGS.speechLang)),
+          voiceMatchAll: DEFAULT_SETTINGS.voiceMatchAll,
+          autoReciteLang: DEFAULT_SETTINGS.autoReciteLang,
+          autoReciteRate: DEFAULT_SETTINGS.autoReciteRate,
+          autoRecitePauseMs: DEFAULT_SETTINGS.autoRecitePauseMs,
           soundFeedback: sanitizeSoundFeedback(String(d.soundFeedback || DEFAULT_SETTINGS.soundFeedback)),
           hapticsEnabled:
             typeof d.hapticsEnabled === 'boolean' ? d.hapticsEnabled : DEFAULT_SETTINGS.hapticsEnabled,
           wakeLockEnabled:
             typeof d.wakeLockEnabled === 'boolean' ? d.wakeLockEnabled : DEFAULT_SETTINGS.wakeLockEnabled,
+          quranArabicOnly: DEFAULT_SETTINGS.quranArabicOnly,
           audio: {
             sensitivity:
               typeof d.audioSensitivity === 'number'
@@ -214,6 +227,21 @@ export function subscribeUserWorkspace(
               typeof d.audioIsCalibrated === 'boolean'
                 ? d.audioIsCalibrated
                 : DEFAULT_SETTINGS.audio.isCalibrated,
+          },
+          notifications: {
+            ...DEFAULT_SETTINGS.notifications,
+            browserEnabled:
+              typeof d.notificationsEnabled === 'boolean'
+                ? d.notificationsEnabled
+                : DEFAULT_SETTINGS.notifications.browserEnabled,
+            morningReminder:
+              typeof d.morningReminder === 'string'
+                ? sanitizeReminderTime(d.morningReminder)
+                : DEFAULT_SETTINGS.notifications.morningReminder,
+            eveningReminder:
+              typeof d.eveningReminder === 'string'
+                ? sanitizeReminderTime(d.eveningReminder)
+                : DEFAULT_SETTINGS.notifications.eveningReminder,
           },
         },
       });
@@ -415,6 +443,9 @@ export async function syncSettingsToFirestore(uid: string, settings: AppSettings
       audioCooldownMs: clampInt(settings.audio.cooldownMs, 300, 2500),
       audioNoiseFloorRms: clampFloat(settings.audio.noiseFloorRms, 0, 1),
       audioIsCalibrated: Boolean(settings.audio.isCalibrated),
+      notificationsEnabled: Boolean(settings.notifications?.browserEnabled),
+      morningReminder: sanitizeReminderTime(settings.notifications?.morningReminder),
+      eveningReminder: sanitizeReminderTime(settings.notifications?.eveningReminder),
       updatedAt: serverTimestamp(),
     });
   } catch (error) {

@@ -81,6 +81,9 @@ service cloud.firestore {
           'audioCooldownMs',
           'audioNoiseFloorRms',
           'audioIsCalibrated',
+          'notificationsEnabled',
+          'morningReminder',
+          'eveningReminder',
           'createdAt',
           'updatedAt'
         ])
@@ -117,6 +120,9 @@ service cloud.firestore {
         && data.audioNoiseFloorRms is number
         && data.audioNoiseFloorRms >= 0 && data.audioNoiseFloorRms <= 1
         && data.audioIsCalibrated is bool
+        && (!('notificationsEnabled' in data) || data.notificationsEnabled is bool)
+        && (!('morningReminder' in data) || (data.morningReminder is string && data.morningReminder.size() <= 5 && data.morningReminder.matches('^(|[0-2][0-9]:[0-5][0-9])$')))
+        && (!('eveningReminder' in data) || (data.eveningReminder is string && data.eveningReminder.size() <= 5 && data.eveningReminder.matches('^(|[0-2][0-9]:[0-5][0-9])$')))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -232,7 +238,7 @@ service cloud.firestore {
           incoming().diff(existing()).affectedKeys().hasOnly(['lifetimeCount', 'lifetimeWords', 'updatedAt']) ||
           // Action 2: Switch active Dhikr
           incoming().diff(existing()).affectedKeys().hasOnly(['activeDhikrId', 'updatedAt']) ||
-          // Action 3: Update preferences & audio calibration
+          // Action 3: Update preferences, reminders & audio calibration
           incoming().diff(existing()).affectedKeys().hasOnly([
             'theme',
             'mode',
@@ -244,6 +250,9 @@ service cloud.firestore {
             'audioCooldownMs',
             'audioNoiseFloorRms',
             'audioIsCalibrated',
+            'notificationsEnabled',
+            'morningReminder',
+            'eveningReminder',
             'updatedAt'
           ]) ||
           // Action 4: Sync combined profile reset or selection + totals

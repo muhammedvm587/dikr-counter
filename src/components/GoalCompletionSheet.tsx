@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { ArrowRight, Check, RotateCcw, Plus } from 'lucide-react';
 import { DhikrItem } from '../types';
 
@@ -19,6 +19,15 @@ export const GoalCompletionSheet: React.FC<GoalCompletionSheetProps> = ({
   onReset,
   onNextDhikr,
 }) => {
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onContinue();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen, onContinue]);
+
   if (!isOpen) return null;
 
   return (
@@ -27,6 +36,9 @@ export const GoalCompletionSheet: React.FC<GoalCompletionSheetProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="goal-complete-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onContinue();
+      }}
     >
       <div
         className="w-full max-w-md rounded-t-3xl sm:rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-6 pt-3 pb-7 shadow-2xl pb-safe"

@@ -15,9 +15,9 @@ export default defineConfig(() => {
         includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png'],
         manifest: {
           id: '/',
-          name: 'Sakinah Tasbih — Islamic Dhikr Counter',
-          short_name: 'Sakinah',
-          description: 'Serene Islamic Dhikr & Tasbih counter with voice recognition, universal sound and whisper detection, custom dhikrs, and daily streak tracking.',
+          name: 'Tasbeehly — Islamic Dhikr, Holy Quran & Qibla',
+          short_name: 'Tasbeehly',
+          description: 'Tasbeehly — Islamic Dhikr & Tasbih counter with voice recognition, Holy Quran, live GPS Qibla Finder, and daily streak tracking.',
           theme_color: '#064E3B',
           background_color: '#FDFBF7',
           display: 'standalone',

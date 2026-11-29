@@ -132,6 +132,39 @@ export function recordDailyIncrement(
 }
 
 /**
+ * Immutably decrements a dhikr count in today's daily history when the user taps Undo.
+ */
+export function recordDailyDecrement(
+  dailyHistory: Record<string, DailyRecord>,
+  dhikrId: string,
+  deltaCount = 1,
+  deltaWords = 1,
+  todayKey: string = toLocalDateKey()
+): Record<string, DailyRecord> {
+  const existing = dailyHistory[todayKey];
+  if (!existing || deltaCount <= 0) return dailyHistory;
+
+  const prevDhikrCount = existing.byDhikr[dhikrId] ?? 0;
+  const nextDhikrCount = Math.max(0, prevDhikrCount - deltaCount);
+  const nextByDhikr = { ...existing.byDhikr };
+  if (nextDhikrCount > 0) {
+    nextByDhikr[dhikrId] = nextDhikrCount;
+  } else {
+    delete nextByDhikr[dhikrId];
+  }
+
+  return {
+    ...dailyHistory,
+    [todayKey]: {
+      ...existing,
+      count: Math.max(0, existing.count - deltaCount),
+      words: Math.max(0, existing.words - Math.max(0, deltaWords)),
+      byDhikr: nextByDhikr,
+    },
+  };
+}
+
+/**
  * Moves an item in an array from fromIndex to toIndex immutably.
  */
 export function reorderList<T>(list: T[], fromIndex: number, toIndex: number): T[] {
@@ -150,6 +183,23 @@ export function reorderList<T>(list: T[], fromIndex: number, toIndex: number): T
   return copy;
 }
 
+export const PRESET_CATALOG_KEY = 'sakinah_preset_catalog_v';
+export const PRESET_CATALOG_VERSION = 'awrad-manaqib-v3';
+
+/**
+ * Non-destructively appends any newly added built-in preset Dhikrs
+ * without touching existing user counts, edits, order, or custom Dhikrs.
+ */
+export function mergeMissingDefaultDhikrs(existing: DhikrItem[]): DhikrItem[] {
+  const existingIds = new Set(existing.map((d) => d.id));
+  const additions = DEFAULT_DHIKRS.filter((preset) => !existingIds.has(preset.id)).map((d) => ({
+    ...d,
+    aliases: [...d.aliases],
+  }));
+  if (additions.length === 0) return existing;
+  return [...existing, ...additions];
+}
+
 export function createInitialAppState(): AppState {
   return {
     dhikrs: DEFAULT_DHIKRS.map((d) => ({ ...d, aliases: [...d.aliases] })),
@@ -157,9 +207,11 @@ export function createInitialAppState(): AppState {
     dailyHistory: {},
     lifetimeCount: 0,
     lifetimeWords: 0,
+    notifications: [],
     settings: {
       ...DEFAULT_SETTINGS,
       audio: { ...DEFAULT_SETTINGS.audio },
+      notifications: { ...DEFAULT_SETTINGS.notifications },
     },
   };
 }
@@ -171,9 +223,12 @@ export function loadAppState(): AppState {
   }
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return fallback;
+    if (!raw) {
+      window.localStorage.setItem(PRESET_CATALOG_KEY, PRESET_CATALOG_VERSION);
+      return fallback;
+    }
     const parsed = JSON.parse(raw) as Partial<AppState>;
-    const dhikrs: DhikrItem[] =
+    let dhikrs: DhikrItem[] =
       Array.isArray(parsed.dhikrs) && parsed.dhikrs.length > 0
         ? parsed.dhikrs.map((d) => ({
             id: String(d.id || `dhikr-${Date.now()}`),
@@ -189,6 +244,12 @@ export function loadAppState(): AppState {
                 : 0,
           }))
         : fallback.dhikrs;
+
+    // One-time non-destructive migration to append newly added Awrad & Salawat presets
+    if (window.localStorage.getItem(PRESET_CATALOG_KEY) !== PRESET_CATALOG_VERSION) {
+      dhikrs = mergeMissingDefaultDhikrs(dhikrs);
+      window.localStorage.setItem(PRESET_CATALOG_KEY, PRESET_CATALOG_VERSION);
+    }
 
     const activeDhikrId = dhikrs.some((d) => d.id === parsed.activeDhikrId)
       ? String(parsed.activeDhikrId)
@@ -209,12 +270,19 @@ export function loadAppState(): AppState {
         typeof parsed.lifetimeWords === 'number' && parsed.lifetimeWords >= 0
           ? parsed.lifetimeWords
           : 0,
+      notifications: Array.isArray(parsed.notifications)
+        ? parsed.notifications.slice(0, 50)
+        : [],
       settings: {
         ...DEFAULT_SETTINGS,
         ...(parsed.settings ?? {}),
         audio: {
           ...DEFAULT_SETTINGS.audio,
           ...(parsed.settings?.audio ?? {}),
+        },
+        notifications: {
+          ...DEFAULT_SETTINGS.notifications,
+          ...(parsed.settings?.notifications ?? {}),
         },
       },
     };
