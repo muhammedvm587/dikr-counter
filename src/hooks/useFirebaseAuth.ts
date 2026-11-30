@@ -27,6 +27,11 @@ export function useFirebaseAuth() {
         setAuthError(null);
       } else if (code === 'auth/popup-blocked') {
         setAuthError('Pop-up was blocked by your browser. Please allow pop-ups and try again.');
+      } else if (code === 'auth/unauthorized-domain') {
+        const host = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
+        setAuthError(
+          `Add "${host}" to Firebase Console → Authentication → Settings → Authorized domains to enable Google Sign-In here. Local storage continues to work.`
+        );
       } else {
         setAuthError('Could not complete Google Sign-In. You can continue using local storage.');
       }

@@ -34,7 +34,8 @@ export const DhikrFlowChart: React.FC<DhikrFlowChartProps> = ({
 }) => {
   const [dailyGoal, setDailyGoal] = useState<number>(() => loadDailyGoal());
   const svgRef = useRef<SVGSVGElement | null>(null);
-  const prevRatioRef = useRef<number>(0);
+  const currentAngleRef = useRef<number>(0);
+  const rafRef = useRef<number | null>(null);
 
   useEffect(() => {
     try {
@@ -56,6 +57,11 @@ export const DhikrFlowChart: React.FC<DhikrFlowChartProps> = ({
   useEffect(() => {
     const svgEl = svgRef.current;
     if (!svgEl) return;
+
+    if (rafRef.current !== null) {
+      window.cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
 
     const size = 168;
     const cx = size / 2;
@@ -126,18 +132,19 @@ export const DhikrFlowChart: React.FC<DhikrFlowChartProps> = ({
       .endAngle((angle) => angle)
       .cornerRadius(thickness / 2);
 
-    const startAngle = prevRatioRef.current * TAU;
+    const startAngle = currentAngleRef.current;
     const targetAngle = ratio * TAU;
     const strokeColor = goalReached ? 'var(--accent-gold)' : 'var(--accent-emerald)';
 
     const progressPath = root.select<SVGPathElement>('path.flow-progress');
     const tipDot = root.select<SVGCircleElement>('circle.flow-tip-dot');
 
-    const prefersReducedMotion =
-      typeof window !== 'undefined' &&
-      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const renderAngle = (angle: number) => {
+      currentAngleRef.current = angle;
+      progressPath
+        .attr('fill', strokeColor)
+        .attr('d', angle > 0.001 ? progressArc(angle) || '' : '');
 
-    const updateTip = (angle: number) => {
       if (angle <= 0.01) {
         tipDot.attr('opacity', 0);
         return;
@@ -151,28 +158,40 @@ export const DhikrFlowChart: React.FC<DhikrFlowChartProps> = ({
         .attr('stroke', strokeColor);
     };
 
-    if (prefersReducedMotion) {
-      progressPath
-        .interrupt()
-        .attr('fill', strokeColor)
-        .attr('d', targetAngle > 0.001 ? progressArc(targetAngle) || '' : '');
-      updateTip(targetAngle);
-    } else {
-      const interp = d3.interpolateNumber(startAngle, targetAngle);
-      progressPath
-        .interrupt()
-        .attr('fill', strokeColor)
-        .transition()
-        .duration(360)
-        .ease(d3.easeCubicOut)
-        .attrTween('d', () => (t) => {
-          const angle = interp(t);
-          updateTip(angle);
-          return angle > 0.001 ? progressArc(angle) || '' : '';
-        });
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+    if (prefersReducedMotion || Math.abs(targetAngle - startAngle) < 0.0005) {
+      renderAngle(targetAngle);
+      return;
     }
 
-    prevRatioRef.current = ratio;
+    const interp = d3.interpolateNumber(startAngle, targetAngle);
+    const duration = 360;
+    const startedAt = performance.now();
+
+    const step = (now: number) => {
+      const elapsed = now - startedAt;
+      const rawT = Math.min(1, Math.max(0, elapsed / duration));
+      const easedT = d3.easeCubicOut(rawT);
+      renderAngle(interp(easedT));
+
+      if (rawT < 1) {
+        rafRef.current = window.requestAnimationFrame(step);
+      } else {
+        rafRef.current = null;
+      }
+    };
+
+    rafRef.current = window.requestAnimationFrame(step);
+
+    return () => {
+      if (rafRef.current !== null) {
+        window.cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+    };
   }, [ratio, goalReached]);
 
   return (
